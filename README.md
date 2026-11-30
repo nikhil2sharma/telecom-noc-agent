@@ -1,6 +1,10 @@
 # telecom-noc-agent
 
 [![CI](https://github.com/nikhil2sharma/telecom-noc-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/nikhil2sharma/telecom-noc-agent/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.13%2B-blue)
+![Claude Agent SDK](https://img.shields.io/badge/Claude-Agent%20SDK-d97757)
+![MCP](https://img.shields.io/badge/MCP-in--process%20tools-7c3aed)
+![License](https://img.shields.io/badge/license-MIT-green)
 
 An AI assistant for 4G core (EPC) network operations, built with the
 [Claude Agent SDK](https://docs.claude.com/en/api/agent-sdk/overview).
@@ -66,15 +70,35 @@ A run like this takes about 15–20 seconds and costs about $0.15–0.30 in API 
 
 ## How it works
 
-```
-User question ──> Claude (Agent SDK) ──tool call──> list_nodes / get_node_kpi
-                         ^                                   │
-                         └──────────── KPI JSON ─────────────┘
+```mermaid
+flowchart LR
+  U[NOC engineer<br/>plain-English question] --> A[Claude<br/>Agent SDK]
+  A -- tool call --> T1[list_nodes]
+  A -- tool call --> T2[get_node_kpi]
+  T1 & T2 --> D[(KPI JSON<br/>synthetic EPC data)]
+  D -- KPI results --> A
+  A --> R[RCA + next checks<br/>+ health table]
 ```
 
 1. KPIs are loaded from a JSON file into memory.
 2. The tools are registered on an in-process MCP server.
 3. Claude decides which tools to call, reads the results and writes the answer.
+
+## Results (bundled synthetic data)
+
+| Measure | Value |
+| --- | --- |
+| Tool calls for a full RCA question | 5 (1 × `list_nodes`, 4 × `get_node_kpi`) |
+| Run time | ~15–20 s |
+| API cost per run | ~$0.15–0.30 |
+
+## Design decisions
+
+- **Answers come from tools, not memory.** The system prompt tells Claude to always fetch KPIs with the tools and never guess values; tool calls are logged so every number can be traced.
+- **In-process MCP tools.** No separate server to run or secure; the same tool functions can later move to a standalone MCP server.
+- **Input validation in the tool layer.** Node names are normalised and unknown nodes return a clear error the model can recover from.
+- **Testable without the API.** Tool logic is unit-tested directly, so CI needs no API key and costs nothing.
+- **Pluggable data.** `--data` swaps the KPI file, so the same agent works on any export in the documented format.
 
 ## Requirements
 
